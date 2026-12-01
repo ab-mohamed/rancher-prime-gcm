@@ -6,7 +6,7 @@ metadata:
 {{ include "rancher.labels" . | indent 4 }}
 subjects:
 - kind: ServiceAccount
-  name: {{ default (include "rancher.fullname" .) .Values.serviceAccount }}
+  name: {{ template "rancher.serviceAccount" . }}
   namespace: {{ .Release.Namespace }}
 roleRef:
   kind: ClusterRole

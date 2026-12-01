@@ -14,7 +14,7 @@ spec:
 {{- end  }}
   selector:
     matchLabels:
-      app: {{ template "rancher.fullname" . }}
+{{ include "rancher.selectorLabels" . | indent 6 }}
   strategy:
     rollingUpdate:
       maxSurge: 1
@@ -27,11 +27,12 @@ spec:
   template:
     metadata:
       labels:
-        app: {{ template "rancher.fullname" . }}
+{{ include "rancher.selectorLabels" . | indent 8 }}
         release: {{ .Release.Name }}
+        goog-partner-solution: isol_plb32_0014m00001h35jaqaa_vlbpli4cqo7ofp4df5u25guj3j23iipc        
     spec:
       priorityClassName: {{ .Values.priorityClassName }}
-      serviceAccountName: {{ default (include "rancher.fullname" .) .Values.serviceAccount }}
+      serviceAccountName: {{ template "rancher.serviceAccount" . }}
 {{- if .Values.imagePullSecrets }}
       imagePullSecrets:
 {{ toYaml .Values.imagePullSecrets | indent 6 }}
@@ -74,6 +75,13 @@ spec:
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
 {{- end }}
+      initContainers:
+        - name: rancher-charts-copy
+          image: "{{ template "rancherCharts.image" . }}:{{ .Values.assetsImage.tag }}"
+          imagePullPolicy: {{ include "rancherCharts.imagePullPolicy" . }}
+          volumeMounts:
+            - name: rancher-charts
+              mountPath: /charts
       containers:
       - image: "{{ template "rancher.image" . }}:{{ template "rancher.imageTag" . }}"
         imagePullPolicy: {{ include "rancher.imagePullPolicy" . }}
@@ -146,13 +154,13 @@ spec:
         - name: CATTLE_SYSTEM_CATALOG
           value: bundled
 {{- end }}
-# {{- if .Values.bootstrapPassword }}
-#         - name: CATTLE_BOOTSTRAP_PASSWORD
-#           valueFrom:
-#             secretKeyRef:
-#               name: "bootstrap-secret"
-#               key: "bootstrapPassword"
-# {{- end }}
+{{- if .Values.bootstrapPassword }}
+        - name: CATTLE_BOOTSTRAP_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: "bootstrap-secret"
+              key: "bootstrapPassword"
+{{- end }}
 {{- if .Values.agentTLSMode }}
         - name: CATTLE_AGENT_TLS_MODE
           value: "{{ .Values.agentTLSMode }}"
@@ -177,6 +185,8 @@ spec:
         - name: CATTLE_BASE_REGISTRY_PULL_SECRETS
           value: "{{ range $i, $v := .Values.imagePullSecrets }}{{- if $i }},{{ end }}{{ $v.name }}{{ end }}"
 {{- end }}
+        - name: CATTLE_CHARTS_IMAGE
+          value: "{{ template "rancherCharts.image" . }}:{{ .Values.assetsImage.tag }}"
 {{- if .Values.extraEnv }}
 {{ toYaml .Values.extraEnv | indent 8}}
 {{- end }}
@@ -211,6 +221,8 @@ spec:
         resources: {{- toYaml .Values.resources | nindent 10 }}
         {{- end }}
         volumeMounts:
+        - mountPath: /var/lib/rancher-data/local-catalogs/v2
+          name: rancher-charts
 {{- if .Values.additionalTrustedCAs }}
         - mountPath: /etc/pki/trust/anchors/ca-additional.pem
           name: tls-ca-additional-volume
@@ -258,6 +270,8 @@ spec:
   {{- end }}
 {{- end }}
       volumes:
+      - name: rancher-charts
+        emptyDir: {}
 {{- if .Values.additionalTrustedCAs }}
       - name: tls-ca-additional-volume
         secret:

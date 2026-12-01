@@ -1,3 +1,7 @@
+reportingSecret: rancher-reporting-secret
+ubbagent:
+  image: gcr.io/cloud-marketplace-tools/metering/ubbagent
+  tag: latest
 # Additional Trusted CAs.
 # Enable this flag and add your CA certs as a secret named tls-ca-additional in the namespace.
 # See README.md for details.
@@ -30,7 +34,7 @@ auditLog:
     # Optional: Image-specific registry override
     # registry: ""
     repository: "rancher/mirrored-bci-micro"
-    tag: 16.0-15.11
+    tag: 16.0-23.2
     # Optional: Image-specific pullPolicy Override
     # options: Always, Never, IfNotPresent
     pullPolicy: "IfNotPresent"
@@ -146,16 +150,16 @@ noProxy: 127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,.svc,.cluster.local
 image:
   # Optional: Image-specific registry override
   # registry: ""
-  repository: rancher/rancher
+  repository: rancher/rancher-server
   # Defaults to .Chart.appVersion
-  # rancher/rancher image tag. https://hub.docker.com/r/rancher/rancher/tags/
+  # rancher/rancher-server image tag. https://hub.docker.com/r/rancher/rancher-server/tags/
   tag: ""
   pullPolicy: IfNotPresent
 ## Deprecation Notice: `rancherImage`, `rancherImageTag`,  and `rancherImagePullPolicy` are deprecated - use `image.*` fields instead.
 # Override the name of the Rancher image to pull.
 # To override the registry location use systemDefaultRegistry instead.
 # rancherImage: ""
-# rancher/rancher image tag. https://hub.docker.com/r/rancher/rancher/tags/
+# rancher/rancher-server image tag. https://hub.docker.com/r/rancher/rancher-server/tags/
 # Defaults to .Chart.appVersion
 # rancherImageTag: v2.0.7
 # Override imagePullPolicy for rancher server images
@@ -193,6 +197,13 @@ systemDefaultRegistry: registry.rancher.com
 systemRegistryInheritsPullSecrets: false
 # Set to use the packaged system charts
 useBundledSystemChart: false
+
+# Charts image used for bundled Helm charts
+# Important: update build.yaml when this default image needs to be changed, then run `go generate`.
+assetsImage:
+  repository: rancher/rancher-assets
+  tag: v2.16-20261126T1714Z
+
 # Certmanager version compatibility
 certmanager:
   version: ""
@@ -211,36 +222,6 @@ customLogos:
   # storageClass: "-"
   accessMode: ReadWriteOnce
   size: 1Gi
-# Rancher post-delete hook
-# Important: update build.yaml when this default image needs to be changed, then run `go generate`.
-postDelete:
-  enabled: false
-  image:
-    # Optional: Image-specific registry override
-    # registry: ""
-    repository: "rancher/shell"
-    tag: "v0.8.2"
-    # Optional: Image-specific pullPolicy Override
-    # options: Always, Never, IfNotPresent
-    # pullPolicy: "Always"
-  namespaceList:
-    - cattle-fleet-system
-    - cattle-system
-    - rancher-operator-system
-  # Number of seconds to wait for an app to be uninstalled
-  timeout: 120
-  # by default, the job will fail if it fail to uninstall any of the apps
-  ignoreTimeoutError: false
-# Rancher pre-upgrade hook
-# Important: update build.yaml when this default image needs to be changed, then run `go generate`.
-preUpgrade:
-  image:
-    # Optional: Image-specific registry override
-    # registry: ""
-    repository: "rancher/shell"
-    tag: "v0.8.2"
-    # Optional: Image-specific pull policy override
-    # pullPolicy: "Always"
 # Set a bootstrap password. If leave empty, a random password will be generated.
 bootstrapPassword: ""
 startupProbe:
@@ -257,6 +238,31 @@ extraTolerations: {}
 #    values:
 #      - us-north-42
 extraNodeSelectorTerms: {}
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: ""
+  maxUnavailable: ""
+  unhealthyPodEvictionPolicy: ""
+
+  # Optional: Add extra labels to the default selector
+  # These are merged with the standard selectorLabels (app: rancher)
+  extraMatchLabels: {}
+  #   tier: frontend
+  #   environment: production
+
+  # Advanced: Completely override the selector with custom logic
+  # When set, this replaces the default selector entirely (extraMatchLabels ignored)
+  # Use this for complex selectors with matchExpressions
+  selector: {}
+  #   matchLabels:
+  #     app: rancher
+  #     custom-label: value
+  #   matchExpressions:
+  #     - key: environment
+  #       operator: In
+  #       values: [prod, staging]
+
 livenessProbe:
   timeoutSeconds: 5
   periodSeconds: 30
@@ -310,35 +316,11 @@ extraObjects: []
 rancherNamespaces:
   # If enabled is true, the "cattle.io/managed-namespace" annotation will be applied to any new namespaces.
   enabled: false
-# SCC Registration for Rancher Prime
-registration:
-  enabled: false
-  regCode: ""
-  ## Air-gap Users
-  # If your cluster is in an air-gap, then using offline mode may be necessary.
-  # To complete the offline registration via helm is a multi-step process - or you can complete it via the Rancher UI.
-  # Step 1. Enable registration (above) and then uncomment the next line to set mode to offline; then complete the initial helm install.
-  # mode: offline
-  # Step 2. Fetch the offline registration Request needed for the SCC
-  # Step 2.a. Using kubectl fetch the offline registration request and save to local file, OR
-  #     cmd: kubectl get secrets -n  cattle-scc-system \
-  #	          -l scc.cattle.io/secret-role=offline-request,scc.cattle.io/scc-hash=$(kubectl get secrets \
-  #           -n cattle-scc-system scc-registration -o yaml|yq '.metadata.labels["scc.cattle.io/scc-hash"]') \
-  #           -o yaml | yq '.items[0].data.request' > offline.base64
-  # Step 2.b. Using the Rancher UI download the offline registration request file.
-  # Step 3. Upload that certificate file to the SCC to begin the offline registration process.
-  # Step 4. Download the offline registration certificate file and save it to local file,
-  # Step 5. Finally, upload the offline registration certificate to the Rancher
-  # Step 5.a. Using either kubectl:
-  #     cmd: kubectl patch secret -n cattle-scc-system scc-registration  \
-  #           --type='merge' -p "{\"data\": {\"certificate\": \"$(cat <your Offline Cert file> )\"}}"
-  # Step 5.b. Using Rancher UI upload the certificate to complete the registration.
-  # Step 5.c  Using helm with the certificate value field and then `helm upgrade` rancher.
-  # certificate: {}
-# Additional labels to be added to new namespaces.
-# labels:
-#   foo: bar
+  # If strict is true, project namespaces (except for the system project) will not receive the configured labels and annotations.
+  strict: false
 
-# Additional annotaitons to be added to new namespaces. Will be appied along with the "cattle.io/managed-namespace" annotation.  
-# annotations:
-#   foo: bar
+  # Additional labels to be added to new namespaces.
+  labels: {}
+
+  # Additional annotaitons to be added to new namespaces. Will be appied along with the "cattle.io/managed-namespace" annotation.  
+  annotations: {}
