@@ -2,6 +2,8 @@
 
 ## Command line instructions
 
+Comprehensive installation and usage documentation can be found at https://documentation.suse.com/cloudnative/rancher-manager/v2.16/en/installation-and-upgrade/installation-and-upgrade.html - this guide covers any differences for the GCP marketplace. After following these steps, refer to the documentation for further configuration and to complete your registration in the SUSE Customer Center.
+
 #### Clone this repo
 
 Clone this repo:
@@ -35,12 +37,21 @@ community. The source code can be found on
 ```shell
 export NAME="rancher"
 export NAMESPACE="cattle-system"
-export VERSION="2.15.3"
+export VERSION="2.16.1"
 ```
 
 #### Download and install a licence key
 
 In the GCP console, click "Generate license key" and install into the desired application namespace, create this if it does not currently exist.
+
+![GCP Console licence example](./images/licence.png)
+
+The rancher chart by default expects this secret to be called "rancher-reporting-secret" it is recommended to update the secret name in the licence key to match, otherwise in the chart installation set the value of "global.gcp.reportingSecret"
+
+```shell
+kubectl create namespace $NAMESPACE
+kubectl -n $NAMESPACE apply -f ./service-account-key.yaml
+```
 
 ### Perform helm install
 

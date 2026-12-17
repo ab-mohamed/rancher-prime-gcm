@@ -1,0 +1,102 @@
+apiVersion: app.k8s.io/v1beta1
+kind: Application
+metadata:
+  name: "{{ .Release.Name }}"
+  annotations:
+    marketplace.cloud.google.com/deploy-info: '{"partner_id": "0014M00001h35jaQAA", "product_id": "suse-rancher-prime", "partner_name": "SUSE LLC"}'
+  labels:
+    app.kubernetes.io/name: "{{ .Release.Name }}"
+spec:
+  descriptor:
+    type: Rancher
+    version: "{{ .Chart.Version }}"
+    description: Install SUSE Rancher Prime to manage Kubernetes clusters across providers.
+    notes: |-
+{{ include (print $.Template.BasePath "/NOTES.txt") . | indent 6 }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: "{{ .Release.Name }}"
+  componentKinds:
+  - group: v1
+    kind: Service
+  - group: apps/v1
+    kind: Deployment
+  - group: v1
+    kind: ConfigMap
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ubbagent-config
+data:
+  config.yaml: |
+    identities:
+      - name: gcp
+        gcp:
+          encodedServiceAccountKey: $AGENT_ENCODED_KEY
+
+    endpoints:
+      - name: servicecontrol
+        servicecontrol:
+          identity: gcp
+          serviceName: "suse-rancher-prime.endpoints.suse-public-200635.cloud.goog"
+          consumerId: "$AGENT_CONSUMER_ID"
+
+    metrics:
+      - name: "hourly"
+        type: int
+        endpoints:
+          - name: servicecontrol
+        passthrough: {}
+
+    sources:
+      - name: hourly
+        heartbeat:
+          metric: hourly
+          intervalSeconds: 3600
+          value:
+            int64Value: 1
+          labels:
+            auto: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ubagent
+  labels:
+    app: "ubagent"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: "ubagent"
+  template:
+    metadata:
+      labels:
+        app: "ubagent"
+    spec:
+      containers:
+      - name: ubbagent
+        image: {{ .Values.global.gcp.images.ubbagent.image }}:{{ .Values.global.gcp.images.ubbagent.tag }}
+        env:
+        - name: AGENT_CONFIG_FILE
+          value: "/etc/ubbagent/config.yaml"
+        - name: AGENT_LOCAL_PORT
+          value: "4567"
+        - name: AGENT_ENCODED_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.global.gcp.reportingSecret }}
+              key: reporting-key
+        - name: AGENT_CONSUMER_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.global.gcp.reportingSecret }}
+              key: consumer-id
+        volumeMounts:
+        - name: ubbagent-config
+          mountPath: /etc/ubbagent
+      volumes:
+      - name: ubbagent-config
+        configMap:
+          name: ubbagent-config
