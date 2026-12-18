@@ -16,7 +16,7 @@ Before you begin, make sure you have the following ready:
 Clone this repo:
 
 ```shell
-git clone [https://github.com/rancher/rancher-prime-gcm](https://github.com/rancher/rancher-prime-gcm)
+git clone https://github.com/rancher/rancher-prime-gcm
 cd rancher-prime-gcm
 ```
 
@@ -28,7 +28,7 @@ such as Services, Deployments, and so on, that you can manage as a group in Goog
 Because `Application` is a Custom Resource Definition (CRD) rather than a built-in Kubernetes type, register it in your cluster before running Helm (otherwise Helm cannot create the `Application` object included in this chart):
 
 ```shell
-kubectl apply -f "[https://raw.githubusercontent.com/GoogleCloudPlatform/marketplace-k8s-app-tools/master/crd/app-crd.yaml](https://raw.githubusercontent.com/GoogleCloudPlatform/marketplace-k8s-app-tools/master/crd/app-crd.yaml)"
+kubectl apply -f "https://raw.githubusercontent.com/GoogleCloudPlatform/marketplace-k8s-app-tools/master/crd/app-crd.yaml"
 ```
 
 You only need to run this command once per cluster (re-running it is safe if it is already installed).
