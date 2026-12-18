@@ -79,8 +79,6 @@ helm upgrade --install "$NAME" "./charts/$VERSION" \
   --set hostname="$HOSTNAME"
 ```
 
-> **Note:** By default, this Google Cloud Marketplace chart sets `tls=external` and `ingress.enabled=false` (assuming HTTPS is terminated by an external load balancer). If you want to manage Ingress and TLS certificates inside the cluster instead, add `--set tls=ingress --set ingress.enabled=true` along with your certificate options (and `cert-manager`, if applicable) from the Rancher documentation.
-
 ### Verify the installation
 
 Check that the Rancher server and usage-reporting pods have rolled out:
